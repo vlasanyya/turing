@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Turing Machine Simulator</title>
+  <style>
+    body { margin: 0; background: #111; color: #0f0; font-family: 'Courier New'; text-align: center; }
+    canvas { margin: 20px; background: #222; }
+    .controls { margin: 10px; }
+    button, input, textarea { margin: 5px; padding: 8px; font-family: 'Courier New'; }
+    textarea { width: 600px; height: 100px; }
+    #state { font-size: 1.5em; margin: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Машина Тьюринга</h1>
+  <div class="controls">
+    <input type="text" id="tape" value="111" placeholder="Лента (0,1,_)" style="width:300px;">
+    <button onclick="run()">Запуск</button>
+    <button onclick="step()">Шаг</button>
+    <button onclick="reset()">Сброс</button>
+  </div>
+  <textarea id="rules" placeholder="Правила: текущее_состояние символ_чтения символ_записи направление новое_состояние
+Пример:
+q0 1 1 R q0
+q0 _ _ R q1
+q1 1 0 L q1
+q1 _ _ R q2">q0 1 1 R q0
+q0 _ _ R q1
+q1 1 0 L q1
+q1 _ _ R q2</textarea>
+  <div id="state">Состояние: q0</div>
+  <canvas id="canvas" width="800" height="150"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const CELL_SIZE = 40;
+    const HEAD_Y = 75;
+    let tape = [], head = 0, state = 'q0', rules = {}, running = false, interval;
+
+    function parseRules() {
+      rules = {};
+      const lines = document.getElementById('rules').value.trim().split('\n');
+      lines.forEach(line => {
+        const parts = line.trim().split(/\s+/);
+        if (parts.length === 5) {
+          const key = `${parts[0]} ${parts[1]}`;
+          rules[key] = { write: parts[2], move: parts[3], next: parts[4] };
+        }
+      });
+    }
+
+    function init() {
+      parseRules();
+      tape = document.getElementById('tape').value.split('').map(c => c === '_' ? ' ' : c);
+      head = Math.floor(tape.length / 2);
+      state = 'q0';
+      draw();
+      updateState();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const offset = head - 10;
+      for (let i = 0; i < 21; i++) {
+        const idx = offset + i;
+        const x = i * CELL_SIZE;
+        ctx.strokeStyle = '#444'; ctx.strokeRect(x, 0, CELL_SIZE, CELL_SIZE);
+        ctx.fillStyle = '#0f0';
+        ctx.font = '20px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText((idx >= 0 && idx < tape.length) ? tape[idx] : ' ', x + CELL_SIZE/2, 35);
+      }
+      // Head
+      ctx.fillStyle = '#ff0';
+      ctx.beginPath();
+      ctx.moveTo(head * CELL_SIZE - offset * CELL_SIZE + CELL_SIZE/2, HEAD_Y);
+      ctx.lineTo(head * CELL_SIZE - offset * CELL_SIZE + 10, HEAD_Y + 30);
+      ctx.lineTo(head * CELL_SIZE - offset * CELL_SIZE + CELL_SIZE - 10, HEAD_Y + 30);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function step() {
+      const symbol = (head >= 0 && head < tape.length) ? tape[head] : ' ';
+      const key = `${state} ${symbol}`;
+      if (!rules[key]) {
+        stop(); alert('HALT: нет правила');
+        return;
+      }
+      const rule = rules[key];
+      if (head >= 0 && head < tape.length) tape[head] = rule.write;
+      else if (head < 0) tape.unshift(rule.write);
+      else tape.push(rule.write);
+      head += rule.move === 'R' ? 1 : -1;
+      state = rule.next;
+      draw();
+      updateState();
+    }
+
+    function run() {
+      if (running) return;
+      running = true;
+      interval = setInterval(() => {
+        step();
+        if (!running) clearInterval(interval);
+      }, 500);
+    }
+
+    function stop() { running = false; clearInterval(interval); }
+    function reset() { stop(); init(); }
+
+    function updateState() {
+      document.getElementById('state').textContent = `Состояние: ${state} | Голова: ${head}`;
+    }
+
+    init();
+  </script>
+</body>
+</html>
